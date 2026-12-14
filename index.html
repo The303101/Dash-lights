@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0c0a12">
+<title>Dash lights</title>
+<style>
+/* VOICE: quiet, premium car-interior control. IDEA: a dash-mounted control pod.
+   PICTURE: a glowing dash seam that shows the live color. COLOUR: near-black cabin, light-colored text, the strip's own color as the only accent.
+   TYPE: system UI, large numbers. LAYOUT: one column, thumb-reachable, big targets. */
+:root{--bg:#0c0a12;--panel:#17141f;--line:#2a2535;--ink:#eeeaf5;--dim:#9a93a8;--glow:#7a00ff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,"Segoe UI",sans-serif;
+ padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));overflow-x:clip}
+main{max-width:520px;margin:0 auto;display:grid;gap:14px}
+button,input,select{font:inherit;color:inherit}
+button{min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--panel);cursor:pointer;padding:0 14px}
+button:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px}
+h2{font-size:14px;font-weight:600;color:var(--dim);margin:0 0 10px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.top h1{font-size:24px;margin:0;letter-spacing:-.01em}
+.stat{font-size:14px;color:var(--dim);display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:#555}
+.dot.on{background:#3ddc84;box-shadow:0 0 8px #3ddc84}.dot.busy{background:#f5c542}
+.dash{position:relative;height:120px;border-radius:20px;background:linear-gradient(#211d2b,#121018);overflow:hidden;border:1px solid var(--line)}
+.seam{position:absolute;left:6%;right:6%;top:58%;height:4px;border-radius:4px;background:var(--glow);box-shadow:0 0 18px 4px var(--glow),0 0 50px 10px var(--glow);transition:background .25s,box-shadow .25s,opacity .25s}
+.dash.off .seam{opacity:.08}
+.dashlbl{position:absolute;left:16px;top:12px;font-size:13px;color:var(--dim)}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big button{min-height:64px;font-size:18px;font-weight:600}
+#connect{background:var(--glow);border-color:transparent;color:#fff}
+#power.on{border-color:var(--glow);box-shadow:inset 0 0 0 1px var(--glow)}
+.warn{background:#2b1d0d;border:1px solid #6b4a1b;color:#f3d6a6;border-radius:14px;padding:12px 14px;font-size:14px;display:none}
+.warn a{color:#ffd28a}
+</style>
+<header class="top">
+  <h1>Dash lights</h1>
+  <div class="stat"><span class="dot" id="dot"></span><span id="status">Not connected</span></div>
+</header>
+<div class="warn" id="nobt">This browser can't use Bluetooth. On iPhone, open this page in the free <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055">Bluefy</a> browser. Close Magic Lantern first so it doesn't hold the connection.</div>
+<div class="dash off" id="dash"><span class="dashlbl" id="dashlbl">Off</span><div class="seam" id="seam"></div></div>
+<div class="big">
+  <button id="connect">Connect</button>
+  <button id="power" disabled>Power</button>
+</div>
+
+<style>
+.sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.sw button{min-height:64px;padding:6px;display:grid;place-items:center;gap:4px;font-size:12px;color:var(--dim)}
+.sw i{width:28px;height:28px;border-radius:50%;display:block;box-shadow:0 0 12px currentColor}
+.sw button.sel{border-color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+input[type=color]{width:56px;height:48px;border:1px solid var(--line);border-radius:12px;background:none;padding:3px}
+.row button{flex:1}
+</style>
+<section class="card">
+  <h2>Color</h2>
+  <div class="sw" id="sw"></div>
+  <div class="row">
+    <input type="color" id="pick" value="#7a00ff" aria-label="Custom color">
+    <button id="save">Save as favorite</button>
+  </div>
+</section>
+
+<style>
+.sl{display:grid;gap:6px;margin-bottom:14px}.sl:last-child{margin-bottom:0}
+.sl label{display:flex;justify-content:space-between;font-size:14px;color:var(--dim)}
+.sl b{color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;accent-color:var(--glow)}
+.quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.quick button{min-height:44px;font-size:14px}
+</style>
+<section class="card">
+  <h2>Brightness</h2>
+  <div class="sl"><label for="bri">Level <b id="briv">60%</b></label><input type="range" id="bri" min="1" max="100" value="60"></div>
+  <div class="quick" id="quick"></div>
+</section>
+
+<style>
+.fx{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:10px;align-items:center}
+.fx span{text-align:center;font-size:15px}
+</style>
+<section class="card">
+  <h2>Effects</h2>
+  <div class="fx"><button id="fxp" aria-label="Previous effect">‹</button><span id="fxn">Effect 1</span><button id="fxx" aria-label="Next effect">›</button></div>
+  <div class="row"><button id="fxgo">Play effect</button><button id="solid">Back to solid color</button></div>
+  <div class="sl" style="margin-top:12px"><label for="spd">Speed <b id="spdv">50</b></label><input type="range" id="spd" min="0" max="100" value="50"></div>
+</section>
+
+<style>
+details{font-size:14px;color:var(--dim)}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+details .row input[type=text]{flex:3;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;font-family:ui-monospace,monospace}
+label.ck{display:flex;gap:10px;align-items:center;min-height:44px}
+#log{font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;max-height:160px;overflow:auto;margin-top:10px}
+</style>
+<section class="card">
+  <details>
+    <summary>Settings and troubleshooting</summary>
+    <label class="ck"><input type="checkbox" id="reapply" checked> Restore my last color when it connects</label>
+    <label class="ck"><input type="checkbox" id="altpwr"> Use alternate power command (try if Power does nothing)</label>
+    <div class="row"><input type="text" id="raw" placeholder="7e 00 05 03 7a 00 ff 00 ef" aria-label="Raw command in hex"><button id="send">Send</button></div>
+    <div class="row"><button id="clearfav">Reset favorites</button><button id="forget">Disconnect</button></div>
+    <div id="log"></div>
+  </details>
+</section>
+
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const SVC=0xfff0, CHR=0xfff3;
+const DEF=[["Purple","#7a00ff"],["Violet","#4b00c8"],["Magenta","#c000ff"],["Ice","#9ad8ff"],["White","#ffffff"],["Teal","#00c8b4"],["Amber","#ff8c00"],["Red","#ff0000"]];
+const st={dev:null,ch:null,on:false,color:"#7a00ff",bri:60,fx:0x80,spd:50,favs:null,tries:0,manual:false};
+const store={get(k,d){try{const v=localStorage.getItem("dl_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+             set(k,v){try{localStorage.setItem("dl_"+k,JSON.stringify(v))}catch(e){}}};
+st.color=store.get("color",st.color);st.bri=store.get("bri",st.bri);st.spd=store.get("spd",st.spd);
+st.favs=store.get("favs",DEF);$("reapply").checked=store.get("reapply",true);$("altpwr").checked=store.get("altpwr",false);
+
+const log=m=>{const l=$("log");l.textContent=(new Date().toLocaleTimeString()+"  "+m+"\n"+l.textContent).slice(0,3000)};
+const hex2rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const P=(...b)=>[0x7e,...b,0x00,0xef];
+const CMD={
+  init(){const n=new Date();return[[0x7e,0x07,0x83],[0x7e,0x04,0x04],P(0x00,0x83,n.getHours(),n.getMinutes(),n.getSeconds(),(n.getDay()||7)).slice(0,9)]},
+  on(){return $("altpwr").checked?P(0x04,0x04,0xf0,0x00,0x01,0xff):P(0x00,0x04,0x01,0x00,0x00,0x00)},
+  off(){return $("altpwr").checked?P(0x04,0x04,0x00,0x00,0x00,0xff):P(0x00,0x04,0x00,0x00,0x00,0xff)},
+  color(h){const[r,g,b]=hex2rgb(h);return P(0x00,0x05,0x03,r,g,b)},
+  bri(p){return P(0x04,0x01,p,0x00,0x00,0x00)},
+  fx(n){return P(0x04,0x03,n,0x00,0x00,0x00)},
+  spd(v){return P(0x04,0x02,v,0x00,0x00,0x00)}
+};
+
+/* Write queue: one write at a time, sliders only send their latest value */
+const q=[];let busy=false;
+function send(bytes,key){if(!st.ch)return;if(key){const i=q.findIndex(x=>x.key===key);if(i>=0){q[i].bytes=bytes;return}}q.push({bytes,key});pump()}
+async function pump(){if(busy)return;busy=true;
+  while(q.length&&st.ch){const{bytes}=q.shift();const d=new Uint8Array(bytes);
+    try{if(st.ch.writeValueWithoutResponse&&st.ch.properties.writeWithoutResponse)await st.ch.writeValueWithoutResponse(d);else await st.ch.writeValue(d)}
+    catch(e){log("Write failed: "+e.message)}
+    await new Promise(r=>setTimeout(r,30))}
+  busy=false}
+
+function setStatus(t,cls){$("status").textContent=t;$("dot").className="dot "+(cls||"")}
+function paint(){const d=$("dash");d.classList.toggle("off",!st.on);document.documentElement.style.setProperty("--glow",st.color);
+  $("seam").style.filter=`brightness(${.35+st.bri/100*.9})`;$("dashlbl").textContent=st.on?`${name(st.color)} · ${st.bri}%`:(st.ch?"Off":"Not connected");
+  $("power").textContent=st.on?"Turn off":"Turn on";$("power").classList.toggle("on",st.on);$("power").disabled=!st.ch;
+  $("connect").textContent=st.ch?"Connected":"Connect";$("bri").value=st.bri;$("briv").textContent=st.bri+"%";$("spd").value=st.spd;$("spdv").textContent=st.spd;
+  $("pick").value=st.color;$("fxn").textContent="Effect "+(st.fx-0x7f);
+  document.querySelectorAll("#sw button").forEach(b=>b.classList.toggle("sel",b.dataset.c===st.color))}
+const name=h=>(st.favs.find(f=>f[1]===h)||["Custom"])[0];
+
+function renderFavs(){$("sw").innerHTML=st.favs.map((f,i)=>`<button data-c="${f[1]}" data-i="${i}"><i style="background:${f[1]};color:${f[1]}"></i><span></span></button>`).join("");
+  $("sw").querySelectorAll("button").forEach((b,i)=>{b.querySelector("span").textContent=st.favs[i][0];b.onclick=()=>setColor(b.dataset.c)})}
+$("quick").innerHTML=[100,60,30,10].map(v=>`<button data-v="${v}">${v}%</button>`).join("");
+$("quick").querySelectorAll("button").forEach(b=>b.onclick=()=>setBri(+b.dataset.v,true));
+
+function setColor(h){st.color=h;store.set("color",h);if(!st.on)power(true);send(CMD.color(h),"color");paint()}
+function setBri(v,now){st.bri=v;store.set("bri",v);send(CMD.bri(v),"bri");paint()}
+function power(on){st.on=on;send(on?CMD.on():CMD.off());paint()}
+
+async function setup(server){
+  const svc=await server.getPrimaryService(SVC);st.ch=await svc.getCharacteristic(CHR);st.tries=0;
+  CMD.init().forEach(c=>send(c));
+  if($("reapply").checked){st.on=true;send(CMD.on());send(CMD.color(st.color));send(CMD.bri(st.bri))}
+  setStatus(st.dev.name||"Connected","on");log("Connected to "+(st.dev.name||"device"));paint()}
+
+async function connectTo(dev){st.dev=dev;st.manual=false;
+  if(!dev._hooked){dev.addEventListener("gattserverdisconnected",onDrop);dev._hooked=true}
+  setStatus("Connecting…","busy");const server=await dev.gatt.connect();await setup(server)}
+
+function onDrop(){st.ch=null;q.length=0;st.on=false;paint();
+  if(st.manual){setStatus("Not connected");return}
+  if(st.tries<6){const wait=Math.min(1000*2**st.tries,8000);st.tries++;setStatus("Reconnecting…","busy");log("Dropped, retrying in "+wait/1000+"s");
+    setTimeout(()=>connectTo(st.dev).catch(e=>{log(e.message);onDrop()}),wait)}
+  else setStatus("Lost connection — tap Connect")}
+
+$("connect").onclick=async()=>{
+  if(!navigator.bluetooth){$("nobt").style.display="block";return}
+  if(st.ch)return;
+  try{const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:"MELK"},{namePrefix:"ELK"},{services:[SVC]}],optionalServices:[SVC]});
+    await connectTo(dev)}
+  catch(e){setStatus("Not connected");log(e.message)}};
+
+$("power").onclick=()=>power(!st.on);
+$("pick").oninput=e=>setColor(e.target.value);
+$("bri").oninput=e=>setBri(+e.target.value);
+$("spd").oninput=e=>{st.spd=+e.target.value;store.set("spd",st.spd);send(CMD.spd(st.spd),"spd");paint()};
+$("fxp").onclick=()=>{st.fx=st.fx<=0x80?0x9c:st.fx-1;paint()};
+$("fxx").onclick=()=>{st.fx=st.fx>=0x9c?0x80:st.fx+1;paint()};
+$("fxgo").onclick=()=>{if(!st.on)power(true);send(CMD.fx(st.fx));send(CMD.spd(st.spd))};
+$("solid").onclick=()=>setColor(st.color);
+$("save").onclick=()=>{if(st.favs.some(f=>f[1]===st.color))return;st.favs=[["Mine",st.color],...st.favs].slice(0,8);store.set("favs",st.favs);renderFavs();paint()};
+$("clearfav").onclick=()=>{st.favs=DEF;store.set("favs",DEF);renderFavs();paint()};
+$("reapply").onchange=e=>store.set("reapply",e.target.checked);
+$("altpwr").onchange=e=>store.set("altpwr",e.target.checked);
+$("forget").onclick=()=>{st.manual=true;if(st.dev&&st.dev.gatt.connected)st.dev.gatt.disconnect()};
+$("send").onclick=()=>{const b=$("raw").value.trim().split(/[\s,]+/).map(x=>parseInt(x,16)).filter(n=>n>=0&&n<256);if(b.length){send(b);log("Sent "+b.map(n=>n.toString(16).padStart(2,"0")).join(" "))}};
+
+if(!navigator.bluetooth)$("nobt").style.display="block";
+renderFavs();paint();
+
+/* If the browser remembers the controller, reconnect without the picker */
+if(navigator.bluetooth&&navigator.bluetooth.getDevices){navigator.bluetooth.getDevices().then(ds=>{
+  const d=ds.find(x=>/^(MELK|ELK)/i.test(x.name||""));if(d){log("Found saved controller");connectTo(d).catch(e=>{setStatus("Tap Connect");log(e.message)})}}).catch(()=>{})}
+}
+</script>
+</body>
+</html>
