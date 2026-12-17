@@ -157,7 +157,7 @@ input[type=text]{flex:3;min-height:48px;border-radius:12px;border:1px solid var(
 <script>
 {
 const $=id=>document.getElementById(id);
-const SVC=0xfff0,CHR=0xfff3;
+const SVC="0000fff0-0000-1000-8000-00805f9b34fb",CHR="0000fff3-0000-1000-8000-00805f9b34fb";
 const DEF=[["Purple","#7a00ff"],["Violet","#4b00c8"],["Magenta","#c000ff"],["Ice","#9ad8ff"],["White","#ffffff"],["Teal","#00c8b4"],["Amber","#ff8c00"],["Red","#ff0000"]];
 const store={get(k,d){try{const v=localStorage.getItem("dl_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem("dl_"+k,JSON.stringify(v))}catch(e){}}};
@@ -214,7 +214,7 @@ function setBri(v){st.bri=v;store.set("bri",v);send(CMD.bri(v),"bri");paint()}
 
 /* Connection: reuse the known controller when possible, otherwise show the picker */
 async function setup(){
-  const svc=await (await st.dev.gatt.connect()).getPrimaryService(SVC);
+  log("Picked "+(st.dev.name||"device")+", connecting…");const srv=await st.dev.gatt.connect();log("Connected, finding service…");const svc=await srv.getPrimaryService(SVC);log("Service found");
   st.ch=await svc.getCharacteristic(CHR);st.tries=0;
   CMD.init().forEach(c=>send(c));
   status(st.dev.name||"Connected","on");log("Connected to "+(st.dev.name||"controller"));$("hint").textContent="";paint()}
@@ -225,9 +225,10 @@ async function ensure(){
   if(st.connecting)return st.connecting;
   st.connecting=(async()=>{st.manual=false;status("Connecting…","busy");
     try{
+      if(!st.dev)log("Opening device list…");
       if(!st.dev)hook(await navigator.bluetooth.requestDevice({filters:[{namePrefix:"MELK"},{namePrefix:"ELK"},{services:[SVC]}],optionalServices:[SVC]}));
       await setup();return true}
-    catch(e){log((e.name||"Error")+": "+e.message);st.dev=null;status("Not connected");$("hint").textContent=/cancel/i.test(e.message)?"":"Couldn't reach the lights ("+(e.name||"error")+"). Is the car on and Magic Lantern closed? Tap again to pick it.";return false}
+    catch(e){const em=((e&&e.name?e.name+": ":"")+(e&&e.message?e.message:"")).trim()||String(e);log("Failed: "+em);st.dev=null;status("Not connected");$("hint").textContent=/cancel/i.test(e.message)?"":"Couldn't reach the lights ("+em.slice(0,90)+"). Is the car on and Magic Lantern closed? Tap again to pick it.";return false}
     finally{st.connecting=null}})();
   return st.connecting}
 async function act(fn){if(await ensure())fn()}
