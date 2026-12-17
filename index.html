@@ -227,7 +227,7 @@ async function ensure(){
     try{
       if(!st.dev)hook(await navigator.bluetooth.requestDevice({filters:[{namePrefix:"MELK"},{namePrefix:"ELK"},{services:[SVC]}],optionalServices:[SVC]}));
       await setup();return true}
-    catch(e){log(e.message);status("Not connected");$("hint").textContent=/cancel/i.test(e.message)?"":"Couldn't reach the lights. Is the car on and Magic Lantern closed?";return false}
+    catch(e){log((e.name||"Error")+": "+e.message);st.dev=null;status("Not connected");$("hint").textContent=/cancel/i.test(e.message)?"":"Couldn't reach the lights ("+(e.name||"error")+"). Is the car on and Magic Lantern closed? Tap again to pick it.";return false}
     finally{st.connecting=null}})();
   return st.connecting}
 async function act(fn){if(await ensure())fn()}
@@ -235,7 +235,7 @@ function drop(){st.ch=null;q.length=0;
   if(st.manual){status("Not connected");return}
   if(st.tries<5){const w=Math.min(1000*2**st.tries,8000);st.tries++;status("Reconnecting…","busy");
     setTimeout(()=>{if(!st.ch)ensure()},w)}
-  else status("Not connected")}
+  else{st.dev=null;status("Not connected")}}
 
 $("bOff").onclick=()=>act(()=>setOn(false));
 $("bOn").onclick=()=>act(()=>setOn(true));
