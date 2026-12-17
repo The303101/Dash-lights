@@ -226,7 +226,7 @@ async function ensure(){
   st.connecting=(async()=>{st.manual=false;status("Connecting…","busy");
     try{
       if(!st.dev)log("Opening device list…");
-      if(!st.dev)hook(await navigator.bluetooth.requestDevice({filters:[{namePrefix:"MELK"},{namePrefix:"ELK"},{services:[SVC]}],optionalServices:[SVC]}));
+      if(!st.dev)hook(await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC]}));
       await setup();return true}
     catch(e){const em=((e&&e.name?e.name+": ":"")+(e&&e.message?e.message:"")).trim()||String(e);log("Failed: "+em);st.dev=null;status("Not connected");$("hint").textContent=/cancel/i.test(e.message)?"":"Couldn't reach the lights ("+em.slice(0,90)+"). Is the car on and Magic Lantern closed? Tap again to pick it.";return false}
     finally{st.connecting=null}})();
