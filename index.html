@@ -120,12 +120,27 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--glow)}
 input[type=text]{flex:3;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;font-family:ui-monospace,monospace}
 #log{font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;max-height:160px;overflow:auto;margin-top:10px;color:var(--dim)}
 </style>
+<style>
+.fxg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fxg button{min-height:60px;padding:8px 12px;display:grid;gap:6px;text-align:left;font-size:15px;font-weight:600}
+.fxg button i{display:block;height:6px;border-radius:3px}
+.fxg button.sel{border-color:var(--ink)}
+.fxb{grid-template-columns:repeat(3,minmax(0,1fr))}.fxb button{min-height:48px;font-size:13px;font-weight:500;text-align:center}
+.note{font-size:13px;color:var(--dim);margin:8px 0 0}
+</style>
+<section class="card">
+  <h2>Effects</h2>
+  <div class="fxg" id="cfx"></div>
+  <div class="sl" style="margin-top:12px"><label for="spd">Speed <b id="spdv">50</b></label><input type="range" id="spd" min="0" max="100" value="50"></div>
+  <p class="note">These run from your phone, so keep this page open while one plays.</p>
+  <div class="row"><button id="solid">Back to solid color</button></div>
+</section>
+
 <details class="card">
-  <summary>Effects</summary>
+  <summary>Controller's built-in effects</summary>
   <div class="in">
-    <div class="fx"><button id="fxp" aria-label="Previous effect">‹</button><span id="fxn">Effect 1</span><button id="fxx" aria-label="Next effect">›</button></div>
-    <div class="row"><button id="fxgo">Play</button><button id="solid">Back to solid</button></div>
-    <div class="sl" style="margin-top:10px"><label for="spd">Speed <b id="spdv">50</b></label><input type="range" id="spd" min="0" max="100" value="50"></div>
+    <div class="fxg fxb" id="bfx"></div>
+    <p class="note">These run on the controller itself, so they keep going with your phone away. If they do nothing or look wrong, switch the effect type in Settings.</p>
   </div>
 </details>
 
@@ -147,6 +162,7 @@ input[type=text]{flex:3;min-height:48px;border-radius:12px;border:1px solid var(
   <div class="in">
     <label class="ck"><input type="checkbox" id="altpwr"> Alternate power command (try if On/Off do nothing)</label>
     <label class="ck"><input type="checkbox" id="altbri"> Alternate brightness command (try if brightness does nothing)</label>
+    <label class="ck">Built-in effect type <select id="fxtype" style="margin-left:auto;min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:0 8px;font-size:16px"><option value="a">A (MELK-O series)</option><option value="b">B (classic)</option><option value="c">C (older MELK)</option></select></label>
     <div class="row"><input type="text" id="raw" placeholder="7e 00 05 03 7a 00 ff 00 ef" aria-label="Raw command in hex"><button id="send">Send</button></div>
     <div class="row"><button id="clearfav">Reset favorites</button><button id="forget">Disconnect</button></div>
     <div id="log"></div>
@@ -161,7 +177,7 @@ const SVC="0000fff0-0000-1000-8000-00805f9b34fb",CHR="0000fff3-0000-1000-8000-00
 const DEF=[["Purple","#7a00ff"],["Violet","#4b00c8"],["Magenta","#c000ff"],["Ice","#9ad8ff"],["White","#ffffff"],["Teal","#00c8b4"],["Amber","#ff8c00"],["Red","#ff0000"]];
 const store={get(k,d){try{const v=localStorage.getItem("dl_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem("dl_"+k,JSON.stringify(v))}catch(e){}}};
-const st={dev:null,ch:null,on:store.get("on",false),color:store.get("color","#7a00ff"),bri:store.get("bri",60),
+const st={cfx:null,dev:null,ch:null,on:store.get("on",false),color:store.get("color","#7a00ff"),bri:store.get("bri",60),
   spd:store.get("spd",50),fx:0x80,favs:store.get("favs",DEF),tries:0,manual:false,connecting:null};
 $("altpwr").checked=store.get("altpwr",false);$("altbri").checked=store.get("altbri",false);
 
@@ -174,8 +190,8 @@ const CMD={
   off(){return $("altpwr").checked?P(0x04,0x04,0x00,0x00,0x00,0xff):P(0x00,0x04,0x00,0x00,0x00,0xff)},
   color(h){const[r,g,b]=rgb(h);return P(0x00,0x05,0x03,r,g,b)},
   bri(p){return $("altbri").checked?P(0x00,0x01,p,0x00,0x00,0x00):P(0x04,0x01,p,0x00,0x00,0x00)},
-  fx(n){return P(0x04,0x03,n,0x00,0x00,0x00)},
-  spd(v){return P(0x04,0x02,v,0x00,0x00,0x00)}
+  fx(n){const t=$("fxtype").value;return t==="a"?[0x7e,0x05,0x03,n,0x06,0xff,0xff,0x00,0xef]:t==="b"?P(0x00,0x03,n,0x03,0x00,0x00):P(0x04,0x03,n,0x00,0x00,0x00)},
+  spd(v){return [0x7e,0x04,0x02,v,0xff,0xff,0xff,0x00,0xef]}
 };
 
 /* One write at a time; sliders only send their newest value */
@@ -198,7 +214,8 @@ function paint(){
   $("onsub").textContent=`${nameOf(st.color)} · ${st.bri}%`;
   $("bOn").classList.toggle("lit",st.on);$("bOff").classList.toggle("lit",!st.on);
   $("bri").value=st.bri;$("briv").textContent=st.bri+"%";$("spd").value=st.spd;$("spdv").textContent=st.spd;
-  $("pick").value=st.color;$("fxn").textContent="Effect "+(st.fx-0x7f);
+  $("pick").value=st.color;
+  document.querySelectorAll("#cfx button").forEach(b=>b.classList.toggle("sel",b.dataset.k===st.cfx));
   document.querySelectorAll("#sw button").forEach(b=>b.classList.toggle("sel",b.dataset.c===st.color));
   document.querySelectorAll("#quick button").forEach(b=>b.classList.toggle("sel",+b.dataset.v===st.bri));
 }
@@ -208,8 +225,8 @@ function renderFavs(){
 $("quick").innerHTML=[100,60,30,10].map(v=>`<button data-v="${v}">${v}%</button>`).join("");
 $("quick").querySelectorAll("button").forEach(b=>b.onclick=()=>act(()=>setBri(+b.dataset.v)));
 
-function setOn(on){st.on=on;store.set("on",on);send(on?CMD.on():CMD.off(),"pwr");if(on){send(CMD.color(st.color),"color");send(CMD.bri(st.bri),"bri")}paint()}
-function setColor(h){st.color=h;store.set("color",h);if(!st.on){st.on=true;store.set("on",true);send(CMD.on(),"pwr")}send(CMD.color(h),"color");paint()}
+function setOn(on){stopFx();st.on=on;store.set("on",on);send(on?CMD.on():CMD.off(),"pwr");if(on){send(CMD.color(st.color),"color");send(CMD.bri(st.bri),"bri")}paint()}
+function setColor(h){stopFx();st.color=h;store.set("color",h);if(!st.on){st.on=true;store.set("on",true);send(CMD.on(),"pwr")}send(CMD.color(h),"color");paint()}
 function setBri(v){st.bri=v;store.set("bri",v);send(CMD.bri(v),"bri");paint()}
 
 /* Connection: reuse the known controller when possible, otherwise show the picker */
@@ -217,6 +234,7 @@ async function setup(){
   log("Picked "+(st.dev.name||"device")+", connecting…");const srv=await st.dev.gatt.connect();log("Connected, finding service…");const svc=await srv.getPrimaryService(SVC);log("Service found");
   st.ch=await svc.getCharacteristic(CHR);st.tries=0;
   CMD.init().forEach(c=>send(c));
+  if(st.on){send(CMD.on(),"pwr");send(CMD.color(st.color),"color");send(CMD.bri(st.bri),"bri")}
   status(st.dev.name||"Connected","on");log("Connected to "+(st.dev.name||"controller"));$("hint").textContent="";paint()}
 function hook(dev){st.dev=dev;if(!dev._h){dev.addEventListener("gattserverdisconnected",drop);dev._h=1}}
 async function ensure(){
@@ -244,10 +262,41 @@ $("bri").oninput=e=>{if(st.ch)setBri(+e.target.value);else{st.bri=+e.target.valu
 $("bri").onchange=e=>act(()=>setBri(+e.target.value));
 $("pick").oninput=e=>{if(st.ch)setColor(e.target.value)};
 $("pick").onchange=e=>act(()=>setColor(e.target.value));
-$("spd").oninput=e=>{st.spd=+e.target.value;store.set("spd",st.spd);send(CMD.spd(st.spd),"spd");paint()};
-$("fxp").onclick=()=>{st.fx=st.fx<=0x80?0x9c:st.fx-1;paint()};
-$("fxx").onclick=()=>{st.fx=st.fx>=0x9c?0x80:st.fx+1;paint()};
-$("fxgo").onclick=()=>act(()=>{if(!st.on)setOn(true);send(CMD.fx(st.fx));send(CMD.spd(st.spd))});
+$("spd").oninput=e=>{st.spd=+e.target.value;store.set("spd",st.spd);if(!st.cfx)send(CMD.spd(st.spd),"spd");paint()};
+/* Phone-driven effects: the app streams colors to the controller */
+const mix=(a,b,k)=>{const x=rgb(a),y=rgb(b);return "#"+x.map((v,i)=>Math.round(v+(y[i]-v)*k).toString(16).padStart(2,"0")).join("")};
+const dim=(h,k)=>mix("#000000",h,Math.max(0,Math.min(1,k)));
+const ramp=(cs,p)=>{p=((p%1)+1)%1;const n=cs.length,x=p*n,i=Math.floor(x),f=x-i,s=.5-.5*Math.cos(Math.PI*f);return mix(cs[i%n],cs[(i+1)%n],s)};
+const hsv=h=>{const f=n=>{const k=(n+h/60)%6;return Math.round(255*(1-Math.max(0,Math.min(k,4-k,1))))};return "#"+[f(5),f(3),f(1)].map(v=>v.toString(16).padStart(2,"0")).join("")};
+let flick=.8;
+const CFX={
+  breathe:{n:"Breathe",g:()=>`linear-gradient(90deg,#000,${st.color},#000)`,f:(t,T)=>dim(st.color,.12+.88*(.5-.5*Math.cos(2*Math.PI*t/T)))},
+  heart:{n:"Heartbeat",g:()=>`linear-gradient(90deg,#000,${st.color} 20%,#000 30%,${st.color} 45%,#000 60%)`,f:(t,T)=>{const p=(t/(T*.7))%1,b=c=>Math.exp(-(((p-c)/.045)**2));return dim(st.color,.08+.92*Math.min(1,b(.1)+.75*b(.28)))}},
+  aurora:{n:"Aurora",c:["#7a00ff","#00c8b4","#2a5cff","#b000ff"],f:(t,T)=>ramp(CFX.aurora.c,t/(T*2))},
+  sunset:{n:"Sunset",c:["#ff7a00","#ff2a6d","#c000ff","#5a00ff"],f:(t,T)=>ramp(CFX.sunset.c,t/(T*2))},
+  ocean:{n:"Ocean",c:["#0030ff","#00b4c8","#0080ff","#00e0b0"],f:(t,T)=>ramp(CFX.ocean.c,t/(T*1.6))},
+  candle:{n:"Candle",c:["#ff7a10","#ffb040","#ff6000"],f:()=>{flick+=(Math.random()-.5)*.25;flick=Math.max(.45,Math.min(1,flick+(0.8-flick)*.08));return dim("#ff8a1a",flick)}},
+  rainbow:{n:"Rainbow drift",g:()=>"linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)",f:(t,T)=>hsv((t/(T*3)*360)%360)},
+  wake:{n:"Wake up",g:()=>`linear-gradient(90deg,#000,${st.color})`,once:true,f:(t,T)=>dim(st.color,Math.min(1,t/(T*.6)))}
+};
+let fxTimer=null,fxT0=0;
+function stopFx(){if(fxTimer){clearInterval(fxTimer);fxTimer=null}st.cfx=null;document.documentElement.style.setProperty("--glow",st.color)}
+function startFx(k){stopFx();if(!st.on){st.on=true;store.set("on",true);send(CMD.on(),"pwr");send(CMD.bri(st.bri),"bri")}
+  st.cfx=k;fxT0=performance.now();const e=CFX[k];
+  fxTimer=setInterval(()=>{if(!st.ch)return;const t=(performance.now()-fxT0)/1000,T=10-8.5*st.spd/100,h=e.f(t,T);
+    send(CMD.color(h),"color");document.documentElement.style.setProperty("--glow",h);
+    if(e.once&&t>T*.6+.3){stopFx();send(CMD.color(st.color),"color");paint()}},70);paint()}
+function renderFx(){
+  $("cfx").innerHTML=Object.keys(CFX).map(k=>`<button data-k="${k}"><span></span><i></i></button>`).join("");
+  $("cfx").querySelectorAll("button").forEach(b=>{const e=CFX[b.dataset.k];b.querySelector("span").textContent=e.n;
+    b.querySelector("i").style.background=e.g?e.g():`linear-gradient(90deg,${e.c.join(",")})`;
+    b.onclick=()=>act(()=>{if(st.cfx===b.dataset.k){setColor(st.color)}else startFx(b.dataset.k)})});
+  const L=$("fxtype").value==="a"?[["Auto play",0],["Magic",1],["Effect 2",2],["Effect 3",3],["Effect 4",4],["Effect 5",5],["Rainbow cycle",16],["Color wave",32],["Breathing",48],["Strobe",64],["Jump RGB",128],["Fade RGB",144],["Blue scroll",207]]
+   :[["3-color jump",135],["7-color jump",136],["3-color fade",137],["7-color fade",138],["Red fade",139],["Green fade",140],["Blue fade",141],["Yellow fade",142],["Cyan fade",143],["Purple fade",144],["White fade",145],["Red-green fade",146],["Red-blue fade",147],["Green-blue fade",148],["7-color flash",149],["Purple flash",155],["White flash",156]];
+  $("bfx").innerHTML=L.map(x=>`<button data-v="${x[1]}"></button>`).join("");
+  $("bfx").querySelectorAll("button").forEach((b,i)=>{b.textContent=L[i][0];b.onclick=()=>act(()=>{stopFx();if(!st.on){st.on=true;store.set("on",true);send(CMD.on(),"pwr")}send(CMD.fx(+b.dataset.v));send(CMD.spd(Math.max(1,st.spd)));paint()})})}
+$("fxtype").value=store.get("fxtype","a");
+$("fxtype").onchange=e=>{store.set("fxtype",e.target.value);renderFx()};
 $("solid").onclick=()=>act(()=>setColor(st.color));
 $("save").onclick=()=>{if(st.favs.some(f=>f[1]===st.color))return;st.favs=[["Mine",st.color],...st.favs].slice(0,8);store.set("favs",st.favs);renderFavs();paint()};
 $("clearfav").onclick=()=>{st.favs=DEF;store.set("favs",DEF);renderFavs();paint()};
@@ -258,7 +307,7 @@ $("send").onclick=()=>act(()=>{const b=$("raw").value.trim().split(/[\s,]+/).map
   if(b.length){send(b);log("Sent "+b.map(n=>n.toString(16).padStart(2,"0")).join(" "))}});
 
 if(!navigator.bluetooth)$("nobt").style.display="block";
-renderFavs();paint();
+renderFavs();renderFx();paint();
 
 /* Quietly reconnect to a controller this browser already knows, and run #on / #off links */
 const want=location.hash.slice(1);
