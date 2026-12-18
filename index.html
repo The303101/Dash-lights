@@ -62,12 +62,17 @@ h2{font-size:14px;font-weight:600;color:var(--dim);margin:0 0 10px}
 #bOn.lit{border-color:var(--glow);box-shadow:inset 0 0 0 1px var(--glow)}
 #bOff.lit{border-color:#5a5466}
 .hint{font-size:13px;color:var(--dim);text-align:center;margin:0}.hint:empty{display:none}
+.conn{width:100%;min-height:56px;font-size:17px;font-weight:650;background:var(--glow);color:#fff;border-color:transparent}
+.conn.ok{background:var(--panel);color:var(--dim);font-weight:500;font-size:14px;min-height:44px;border-color:var(--line)}
+.conn.busy{background:var(--panel);color:var(--ink)}
+.conn.flash{animation:pulse .5s 3}
 .warn{background:#2a1c0c;border:1px solid #6b4a1b;color:#f3d6a6;border-radius:14px;padding:12px 14px;font-size:14px;display:none}
 .warn a{color:#ffd28a}
 </style>
 <div class="warn" id="nobt">This browser can't use Bluetooth. On iPhone, open this page in the free <a href="https://apps.apple.com/app/id1492822055">Bluefy</a> browser, and fully close Magic Lantern first.</div>
+<button id="bConn" class="conn">Connect to lights</button>
 <div class="sw2">
-  <button id="bOff"><span class="ic" aria-hidden="true" style="border-color:var(--dim)"></span>Off<small>One tap, connects itself</small></button>
+  <button id="bOff"><span class="ic" aria-hidden="true" style="border-color:var(--dim)"></span>Off<small id="offsub">Fades out</small></button>
   <button id="bOn"><span class="ic" aria-hidden="true"></span>On<small id="onsub">Purple · 60%</small></button>
 </div>
 <p class="hint" id="hint"></p>
@@ -206,7 +211,9 @@ async function pump(){if(busy)return;busy=true;
   busy=false}
 
 const nameOf=h=>(st.favs.find(f=>f[1]===h)||["Custom"])[0];
-function status(t,c){$("status").textContent=t;$("dot").className="dot "+(c||"")}
+function status(t,c){$("status").textContent=t;$("dot").className="dot "+(c||"");const b=$("bConn");
+  b.className="conn"+(c==="on"?" ok":c==="busy"?" busy":"");b.disabled=c==="on"||c==="busy";
+  b.textContent=c==="on"?"Connected to "+(st.dev&&st.dev.name||"lights"):c==="busy"?t:"Connect to lights"}
 function paint(){
   document.documentElement.style.setProperty("--glow",st.color);
   $("dash").classList.toggle("off",!st.on);
@@ -216,6 +223,7 @@ function paint(){
   $("bOn").classList.toggle("lit",st.on);$("bOff").classList.toggle("lit",!st.on);
   $("bri").value=st.bri;$("briv").textContent=st.bri+"%";$("spd").value=st.spd;$("spdv").textContent=st.spd;
   $("pick").value=st.color;
+  {const f=+$("fadeout").value;$("offsub").textContent=f?"Fades out over "+f+" sec":"Turns off instantly"}
   document.querySelectorAll("#cfx button").forEach(b=>b.classList.toggle("sel",b.dataset.k===st.cfx));
   document.querySelectorAll("#sw button").forEach(b=>b.classList.toggle("sel",b.dataset.c===st.color));
   document.querySelectorAll("#quick button").forEach(b=>b.classList.toggle("sel",+b.dataset.v===st.bri));
@@ -243,7 +251,7 @@ async function setup(){
   log("Picked "+(st.dev.name||"device")+", connecting…");const srv=await st.dev.gatt.connect();log("Connected, finding service…");const svc=await srv.getPrimaryService(SVC);log("Service found");
   st.ch=await svc.getCharacteristic(CHR);st.tries=0;
   CMD.init().forEach(c=>send(c));
-  if(st.on){send(CMD.on(),"pwr");send(CMD.color(st.color),"color");send(CMD.bri(st.bri),"bri")}
+  if(st.on){send(CMD.on(),"pwr");send(CMD.color(st.color),"color");send(CMD.bri(st.bri),"bri")}else{send(CMD.off(),"pwr")}
   status(st.dev.name||"Connected","on");log("Connected to "+(st.dev.name||"controller"));$("hint").textContent="";paint()}
 function hook(dev){st.dev=dev;if(!dev._h){dev.addEventListener("gattserverdisconnected",drop);dev._h=1}}
 async function ensure(){
@@ -258,7 +266,8 @@ async function ensure(){
     catch(e){const em=((e&&e.name?e.name+": ":"")+(e&&e.message?e.message:"")).trim()||String(e);log("Failed: "+em);st.dev=null;status("Not connected");$("hint").textContent=/cancel/i.test(e.message)?"":"Couldn't reach the lights ("+em.slice(0,90)+"). Is the car on and Magic Lantern closed? Tap again to pick it.";return false}
     finally{st.connecting=null}})();
   return st.connecting}
-async function act(fn){if(await ensure())fn()}
+function act(fn){if(st.ch){fn();return}$("hint").textContent="Tap Connect first.";const b=$("bConn");b.classList.remove("flash");void b.offsetWidth;b.classList.add("flash")}
+$("bConn").onclick=()=>ensure();
 function drop(){st.ch=null;q.length=0;
   if(st.manual){status("Not connected");return}
   if(st.tries<5){const w=Math.min(1000*2**st.tries,8000);st.tries++;status("Reconnecting…","busy");
@@ -310,7 +319,7 @@ $("solid").onclick=()=>act(()=>setColor(st.color));
 $("save").onclick=()=>{if(st.favs.some(f=>f[1]===st.color))return;st.favs=[["Mine",st.color],...st.favs].slice(0,8);store.set("favs",st.favs);renderFavs();paint()};
 $("clearfav").onclick=()=>{st.favs=DEF;store.set("favs",DEF);renderFavs();paint()};
 $("pwrtype").onchange=e=>store.set("pwrtype",e.target.value);
-$("fadeout").value=String(store.get("fadeout",15));$("fadeout").onchange=e=>store.set("fadeout",+e.target.value);
+$("fadeout").value=String(store.get("fadeout",15));$("fadeout").onchange=e=>{store.set("fadeout",+e.target.value);paint()};
 $("altbri").onchange=e=>store.set("altbri",e.target.checked);
 $("forget").onclick=()=>{st.manual=true;if(st.dev&&st.dev.gatt.connected)st.dev.gatt.disconnect()};
 $("send").onclick=()=>act(()=>{const b=$("raw").value.trim().split(/[\s,]+/).map(x=>parseInt(x,16)).filter(n=>n>=0&&n<256);
