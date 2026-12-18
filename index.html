@@ -144,6 +144,11 @@ input[type=text]{flex:3;min-height:48px;border-radius:12px;border:1px solid var(
 <details class="card">
   <summary>Controller's built-in effects</summary>
   <div class="in">
+    <h2>Effect explorer</h2>
+    <div class="fx"><button id="exP" aria-label="Previous effect number">‹</button><span id="exN" style="font-weight:600">Effect #0</span><button id="exX" aria-label="Next effect number">›</button></div>
+    <div class="row"><input type="text" id="exName" placeholder="Name it, e.g. Dash rainbow" aria-label="Name for this effect" style="flex:2;font-family:inherit"><button id="exSave">Save</button></div>
+    <div class="fxg fxb" id="myfx" style="margin-top:10px"></div>
+    <h2 style="margin-top:16px">Presets</h2>
     <div class="fxg fxb" id="bfx"></div>
     <p class="note">These run on the controller itself, so they keep going with your phone away. If they do nothing or look wrong, switch the effect type in Settings.</p>
   </div>
@@ -175,7 +180,7 @@ input[type=text]{flex:3;min-height:48px;border-radius:12px;border:1px solid var(
   </div>
 </details>
 
-<p class="note" style="text-align:center">App version 6</p>
+<p class="note" style="text-align:center">App version 7</p>
 </main>
 <script>
 {
@@ -320,6 +325,16 @@ function renderFx(){
   $("bfx").querySelectorAll("button").forEach((b,i)=>{b.textContent=L[i][0];b.onclick=()=>act(()=>{stopFx();if(!st.on){st.on=true;store.set("on",true);send(CMD.on(),"pwr")}send(CMD.fx(+b.dataset.v));send(CMD.spd(Math.max(1,st.spd)));paint()})})}
 $("fxtype").value=store.get("fxtype","a");
 $("fxtype").onchange=e=>{store.set("fxtype",e.target.value);renderFx()};
+/* Effect explorer: step through every number the controller knows and save the good ones */
+let exN=store.get("exN",0);const myfx=store.get("myfx",[]);
+function playFx(n){stopFx();if(!st.on){st.on=true;store.set("on",true);send(CMD.on(),"pwr")}send(CMD.fx(n),"fx");send(CMD.spd(Math.max(1,st.spd)),"spd");paint()}
+function renderMy(){$("myfx").innerHTML=myfx.map(()=>"<button></button>").join("")+(myfx.length?'<button id="myclr" style="color:var(--dim)">Clear saved</button>':"");
+  $("myfx").querySelectorAll("button:not(#myclr)").forEach((b,i)=>{b.textContent=myfx[i][0];b.onclick=()=>act(()=>{exN=myfx[i][1];$("exN").textContent="Effect #"+exN;playFx(exN)})});
+  if($("myclr"))$("myclr").onclick=()=>{myfx.length=0;store.set("myfx",myfx);renderMy()}}
+function exGo(d){exN=(exN+d+256)%256;store.set("exN",exN);$("exN").textContent="Effect #"+exN;act(()=>playFx(exN))}
+$("exN").textContent="Effect #"+exN;$("exP").onclick=()=>exGo(-1);$("exX").onclick=()=>exGo(1);
+$("exSave").onclick=()=>{const n=$("exName").value.trim()||("Effect #"+exN);myfx.push([n.slice(0,24),exN]);store.set("myfx",myfx);$("exName").value="";renderMy()};
+renderMy();
 $("solid").onclick=()=>act(()=>setColor(st.color));
 $("save").onclick=()=>{if(st.favs.some(f=>f[1]===st.color))return;st.favs=[["Mine",st.color],...st.favs].slice(0,8);store.set("favs",st.favs);renderFavs();paint()};
 $("clearfav").onclick=()=>{st.favs=DEF;store.set("favs",DEF);renderFavs();paint()};
