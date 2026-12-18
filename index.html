@@ -235,7 +235,7 @@ function fadeOff(sec){st.cfx="fade";const t0=performance.now();
   fxTimer=setInterval(()=>{if(!st.ch)return;const k=1-(performance.now()-t0)/1000/sec;if(k<=0){endFade();return}
     const h=dim(st.color,k*k);send(CMD.color(h),"color");document.documentElement.style.setProperty("--glow",h)},70)}
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&st.cfx==="fade")endFade()});
-function setColor(h){stopFx();st.color=h;store.set("color",h);if(!st.on){st.on=true;store.set("on",true);send(CMD.on(),"pwr")}send(CMD.color(h),"color");paint()}
+function setColor(h){stopFx();st.color=h;store.set("color",h);if(!st.on){setOn(true);return}send(CMD.color(h),"color");paint()}
 function setBri(v){st.bri=v;store.set("bri",v);send(CMD.bri(v),"bri");paint()}
 
 /* Connection: reuse the known controller when possible, otherwise show the picker */
