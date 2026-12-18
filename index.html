@@ -167,7 +167,7 @@ input[type=text]{flex:3;min-height:48px;border-radius:12px;border:1px solid var(
   <div class="in">
     <label class="ck">Power command type <select id="pwrtype" style="margin-left:auto;min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:0 8px;font-size:16px"><option value="a">A</option><option value="b">B</option><option value="c">C</option></select></label>
     <label class="ck"><input type="checkbox" id="altbri"> Alternate brightness command (try if brightness does nothing)</label>
-    <label class="ck">Fade out when turning off <select id="fadeout" style="margin-left:auto;min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:0 8px;font-size:16px"><option value="0">Instant</option><option value="3">3 sec</option><option value="8">8 sec</option><option value="15">15 sec</option><option value="30">30 sec</option></select></label>
+    <label class="ck">Fade out when turning off <select id="fadeout" style="margin-left:auto;min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:0 8px;font-size:16px"><option value="0">Instant</option><option value="3">3 sec</option><option value="5">5 sec</option><option value="8">8 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="30">30 sec</option></select></label>
     <label class="ck">Built-in effect type <select id="fxtype" style="margin-left:auto;min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:0 8px;font-size:16px"><option value="a">A (MELK-O series)</option><option value="b">B (classic)</option><option value="c">C (older MELK)</option></select></label>
     <div class="row"><input type="text" id="raw" placeholder="7e 00 05 03 7a 00 ff 00 ef" aria-label="Raw command in hex"><button id="send">Send</button></div>
     <div class="row"><button id="clearfav">Reset favorites</button><button id="forget">Disconnect</button></div>
@@ -175,6 +175,7 @@ input[type=text]{flex:3;min-height:48px;border-radius:12px;border:1px solid var(
   </div>
 </details>
 
+<p class="note" style="text-align:center">App version 6</p>
 </main>
 <script>
 {
@@ -240,7 +241,9 @@ function setOn(on){stopFx();st.on=on;store.set("on",on);
 /* Smooth fade to dark, then power off. If the phone locks mid-fade, finish instantly so the lights never get stuck dim. */
 function endFade(){stopFx();send(CMD.color("#000000"),"color");send(CMD.off(),"pwr")}
 function fadeOff(sec){st.cfx="fade";const t0=performance.now();
-  fxTimer=setInterval(()=>{if(!st.ch)return;const k=1-(performance.now()-t0)/1000/sec;if(k<=0){endFade();return}
+  fxTimer=setInterval(()=>{if(!st.ch)return;const e=(performance.now()-t0)/1000;
+    if(e<.5){const h=dim(st.color,e<.2?.05:1);send(CMD.color(h),"color");document.documentElement.style.setProperty("--glow",h);return}
+    const k=1-(e-.5)/sec;if(k<=0){endFade();return}
     const h=dim(st.color,k*k);send(CMD.color(h),"color");document.documentElement.style.setProperty("--glow",h)},70)}
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&st.cfx==="fade")endFade()});
 function setColor(h){stopFx();st.color=h;store.set("color",h);if(!st.on){setOn(true);return}send(CMD.color(h),"color");paint()}
@@ -295,6 +298,8 @@ const CFX={
   ocean:{n:"Ocean",c:["#0030ff","#00b4c8","#0080ff","#00e0b0"],f:(t,T)=>ramp(CFX.ocean.c,t/(T*1.6))},
   candle:{n:"Candle",c:["#ff7a10","#ffb040","#ff6000"],f:()=>{flick+=(Math.random()-.5)*.25;flick=Math.max(.45,Math.min(1,flick+(0.8-flick)*.08));return dim("#ff8a1a",flick)}},
   rainbow:{n:"Rainbow drift",g:()=>"linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)",f:(t,T)=>hsv((t/(T*3)*360)%360)},
+  xmas:{n:"Christmas",c:["#ff0000","#00b000","#ffffff"],f:(t,T)=>Math.random()<.025?"#ffffff":ramp(["#ff0000","#00b000"],t/(T*1.2))},
+  candy:{n:"Candy cane",c:["#ff0000","#ffffff","#ff0000"],f:(t,T)=>ramp(["#ff0000","#ff0000","#ffd8d8"],t/T)},
   wake:{n:"Wake up",g:()=>`linear-gradient(90deg,#000,${st.color})`,once:true,f:(t,T)=>dim(st.color,Math.min(1,t/(T*.6)))}
 };
 let fxTimer=null,fxT0=0;
@@ -319,7 +324,7 @@ $("solid").onclick=()=>act(()=>setColor(st.color));
 $("save").onclick=()=>{if(st.favs.some(f=>f[1]===st.color))return;st.favs=[["Mine",st.color],...st.favs].slice(0,8);store.set("favs",st.favs);renderFavs();paint()};
 $("clearfav").onclick=()=>{st.favs=DEF;store.set("favs",DEF);renderFavs();paint()};
 $("pwrtype").onchange=e=>store.set("pwrtype",e.target.value);
-$("fadeout").value=String(store.get("fadeout",15));$("fadeout").onchange=e=>{store.set("fadeout",+e.target.value);paint()};
+$("fadeout").value=String(store.get("fadeout2",8));$("fadeout").onchange=e=>{store.set("fadeout2",+e.target.value);paint()};
 $("altbri").onchange=e=>store.set("altbri",e.target.checked);
 $("forget").onclick=()=>{st.manual=true;if(st.dev&&st.dev.gatt.connected)st.dev.gatt.disconnect()};
 $("send").onclick=()=>act(()=>{const b=$("raw").value.trim().split(/[\s,]+/).map(x=>parseInt(x,16)).filter(n=>n>=0&&n<256);
